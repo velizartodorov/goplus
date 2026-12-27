@@ -8,7 +8,7 @@ export interface Pick {
 
 export const SWAP_DELAY_MS = 150;
 
-// The channel, and so the part, of each tone button. Piano, Organ and Synths were seen on a GO:KEYS.
+// The channel, and so the part, of each tone button. All eight were confirmed on a GO:KEYS.
 export const BUTTON_CHANNEL: Record<string, number> = {
   Piano: 0, Organ: 1, Strings: 2, Brass: 3, Drum: 9, Bass: 4, Synths: 5, 'FX/Guitar': 6,
 };

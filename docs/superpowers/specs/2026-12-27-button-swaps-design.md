@@ -67,7 +67,6 @@ and that survived switching off. Pressing − or + replaces it with a built-in s
 
 - An **On buttons** tab shows what each button's part holds, puts a sound on it, and
   offers to send it again if it has changed.
-- Channels for Strings, Brass, Bass, FX/Guitar and Drum are inferred, and only Organ was
-  tested through switching off.
+- All eight buttons kept their sound through switching off on a GO:KEYS.
 - Once you have put sounds on buttons, the app no longer sends a tapped sound to every
   part before the first button press, because that would overwrite them.

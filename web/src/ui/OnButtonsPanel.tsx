@@ -53,7 +53,7 @@ export function OnButtonsPanel({ connected, slots, kept, onRead, onPut }: Props)
     <>
       <p>
         Each button holds one sound, and keeps it with the computer unplugged. Pressing − or + on that button
-        replaces it. Only Organ has been tested through switching off.
+        replaces it.
       </p>
       {!slots && <p>Reading the buttons…</p>}
       {slots && (
