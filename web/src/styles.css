@@ -33,4 +33,6 @@ h2 { font-size: 1.05rem; margin: 0; flex: 1; }
 }
 @media (max-width: 699px) {
   .layout.picking > .parts { display: none; }
+  .picker .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
+  .picker .chips button { flex: none; }
 }
