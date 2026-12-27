@@ -28,8 +28,9 @@ of them, so that picking it on the keyboard plays the JUNO sound.
 
 - A **Buttons** screen with the eight groups: Piano, Organ, Strings, Brass, Drum, Bass,
   Synth, FX/Guitar. Each lists the built-in sounds in the manual's order.
-- Tap a built-in sound, then **Replace** and pick from the existing sound list.
-  **Restore** removes the replacement, **Restore all** removes every one. A replaced sound
+- Two columns: the keyboard's sounds on the left, the sound list on the right. Tapping a
+  sound on the right only plays it; its **Swap** button replaces the one chosen on the left.
+   **Restore** removes the replacement, **Restore all** removes every one. A replaced sound
   shows both names.
 - The app shows the sound last picked on the keyboard, with **Replace** next to it.
 - While connected, picking a replaced sound on the keyboard sends your JUNO sound.

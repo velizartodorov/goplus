@@ -43,3 +43,10 @@ h2 { font-size: 1.05rem; margin: 0; flex: 1; }
 .columns .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
 .columns .chips button { flex: none; }
 .columns input[type='search'] { width: 100%; box-sizing: border-box; }
+.columns > section { min-width: 0; }
+.columns .list { grid-template-columns: minmax(0, 1fr); }
+.columns .sound > button { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 699px) {
+  .columns { gap: 6px; }
+  .columns button { padding-inline: 6px; font-size: 0.9rem; }
+}
