@@ -152,6 +152,8 @@ export function useKeyboard(timeoutMs?: number) {
         setStatus('reading');
         const { failed } = await board.applySetup(setup.parts);
         if (board !== keyboard.current || !(await readAll(transport.current))) return;
+        const keysPart = setup.parts.find((part) => part.part === 1);
+        if (keysPart && board.singleSound && !failed.includes(1)) sayOnPickedChannel(keysPart.patch);
         if (failed.length) setMessage(`"${setup.name}" did not apply to part ${failed.join(', ')}.`);
         else setNotice(`Sent "${setup.name}" to the keyboard.`);
       },

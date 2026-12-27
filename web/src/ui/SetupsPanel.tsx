@@ -94,7 +94,7 @@ export function SetupsPanel({ connected, snapshot, onApply, swaps, onSwaps }: Pr
       {setups.length === 0 && <p>No saved setups yet. They stay in this browser on this device.</p>}
       <div className="row">
         <button
-          disabled={setups.length === 0 && Object.keys(swaps.replaced).length === 0}
+          disabled={setups.length === 0 && [swaps.replaced, swaps.links].every((map) => Object.keys(map).length === 0)}
           onClick={() => download(setups, swaps)}
         >Export</button>
         <label>

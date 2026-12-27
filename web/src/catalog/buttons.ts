@@ -20,15 +20,19 @@ export interface ButtonSound {
 
 const simplify = (name: string) => name.toLowerCase().replace(/^88/, '').replace(/[^a-z0-9+&]/g, '');
 
-const byName = new Map<string, Sound>();
-for (const sound of SOUNDS) {
-  const key = simplify(sound.name);
-  if (!byName.has(key)) byName.set(key, sound);
+function indexBy(key: (name: string) => string) {
+  const index = new Map<string, Sound>();
+  for (const sound of SOUNDS) if (!index.has(key(sound.name))) index.set(key(sound.name), sound);
+  return index;
 }
+
+const byExactName = indexBy((name) => name.toLowerCase());
+const byName = indexBy(simplify);
+const match = (name: string) => byExactName.get(name.toLowerCase()) ?? byName.get(simplify(name));
 
 export const BUTTONS: Record<string, ButtonSound[]> = Object.fromEntries(
   Object.entries(LISTS).map(([group, list]) => [
     group,
-    list.split('|').map((name, index) => ({ id: `${group}:${index + 1}`, name, sound: byName.get(simplify(name)) })),
+    list.split('|').map((name, index) => ({ id: `${group}:${index + 1}`, name, sound: match(name) })),
   ]),
 );

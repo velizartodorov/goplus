@@ -18,7 +18,7 @@ export const patchKey = ({ msb, lsb, pc }: Patch) => `${msb},${lsb},${pc}`;
 export const replacementFor = (swaps: Swaps, patch: Patch): Patch | undefined => swaps.replaced[patchKey(patch)];
 
 export const soundOf = (swaps: Swaps, button: ButtonSound): Patch | undefined =>
-  button.sound?.patch ?? swaps.links[button.id];
+  swaps.links[button.id] ?? button.sound?.patch;
 
 export const withReplacement = (swaps: Swaps, from: Patch, to: Patch): Swaps => ({
   ...swaps,
@@ -35,6 +35,12 @@ export const withLink = (swaps: Swaps, id: string, patch: Patch): Swaps => ({
   ...swaps,
   links: { ...swaps.links, [id]: patch },
 });
+
+export function withoutLink(swaps: Swaps, id: string): Swaps {
+  const links = { ...swaps.links };
+  delete links[id];
+  return { ...swaps, links };
+}
 
 const isByte = (value: unknown, min: number, max: number) =>
   Number.isInteger(value) && (value as number) >= min && (value as number) <= max;

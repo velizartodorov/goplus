@@ -4,7 +4,7 @@ import { SOUNDS, findSound } from '../catalog/sounds';
 import type { Pick } from '../device/picks';
 import type { Patch } from '../protocol/blocks';
 import {
-  patchKey, replacementFor, soundOf, withLink, withReplacement, withoutReplacement, type Swaps,
+  patchKey, replacementFor, soundOf, withLink, withReplacement, withoutLink, withoutReplacement, type Swaps,
 } from '../swaps/swaps';
 import { SoundPicker } from './SoundPicker';
 
@@ -21,6 +21,8 @@ export function ButtonsPanel({ swaps, lastPick, onSwaps, onSend }: Props) {
   const [group, setGroup] = useState(Object.keys(BUTTONS)[0]);
   const [selected, setSelected] = useState<ButtonSound | null>(null);
   const [replacing, setReplacing] = useState<Patch | null>(null);
+  // Only a pick made after the entry was opened may be linked to it.
+  const [pickAtOpen, setPickAtOpen] = useState<Pick | null>(null);
 
   const nameOf = (patch: Patch) => {
     const button = ALL_BUTTONS.find((entry) => {
@@ -33,6 +35,7 @@ export function ButtonsPanel({ swaps, lastPick, onSwaps, onSend }: Props) {
   const open = (entry: ButtonSound) => {
     setSelected(entry);
     setReplacing(null);
+    setPickAtOpen(lastPick);
     const patch = soundOf(swaps, entry);
     if (patch) onSend(replacementFor(swaps, patch) ?? patch);
   };
@@ -45,6 +48,8 @@ export function ButtonsPanel({ swaps, lastPick, onSwaps, onSend }: Props) {
   };
 
   const chosen = selected && soundOf(swaps, selected);
+  const newPick = lastPick && lastPick !== pickAtOpen ? lastPick.patch : null;
+  const linkable = newPick && (!chosen || patchKey(newPick) !== patchKey(chosen)) ? newPick : null;
   const anyReplaced = Object.keys(swaps.replaced).length > 0;
 
   return (
@@ -76,18 +81,23 @@ export function ButtonsPanel({ swaps, lastPick, onSwaps, onSend }: Props) {
           {chosen ? (
             <>
               <button onClick={() => setReplacing(chosen)}>Replace</button>
-              <button disabled={!replacementFor(swaps, chosen)} onClick={() => onSwaps(withoutReplacement(swaps, chosen))}>
+              <button
+                disabled={!replacementFor(swaps, chosen)}
+                onClick={() => {
+                  onSwaps(withoutReplacement(swaps, chosen));
+                  onSend(chosen);
+                }}
+              >
                 Restore
               </button>
             </>
           ) : (
-            <>
-              <span>Pick this sound on the keyboard, then confirm it here.</span>
-              <button disabled={!lastPick} onClick={() => lastPick && onSwaps(withLink(swaps, selected.id, lastPick.patch))}>
-                This is {selected.name}
-              </button>
-            </>
+            !linkable && <span>Pick this sound on the keyboard, then confirm it here.</span>
           )}
+          {linkable && (
+            <button onClick={() => onSwaps(withLink(swaps, selected.id, linkable))}>This is {selected.name}</button>
+          )}
+          {swaps.links[selected.id] && <button onClick={() => onSwaps(withoutLink(swaps, selected.id))}>Unlink</button>}
         </div>
       )}
       {replacing ? (
@@ -101,6 +111,7 @@ export function ButtonsPanel({ swaps, lastPick, onSwaps, onSend }: Props) {
             playing={null}
             onPick={(patch) => {
               onSwaps(withReplacement(swaps, replacing, patch));
+              onSend(patch);
               setReplacing(null);
             }}
             onPlay={onSend}
@@ -121,7 +132,9 @@ export function ButtonsPanel({ swaps, lastPick, onSwaps, onSend }: Props) {
           <button
             disabled={!anyReplaced}
             onClick={() => {
-              if (window.confirm('Restore every replaced sound?')) onSwaps({ ...swaps, replaced: {} });
+              if (!window.confirm('Restore every replaced sound?')) return;
+              onSwaps({ ...swaps, replaced: {} });
+              if (lastPick && replacementFor(swaps, lastPick.patch)) onSend(lastPick.patch);
             }}
           >
             Restore all

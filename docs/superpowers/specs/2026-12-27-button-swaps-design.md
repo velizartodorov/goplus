@@ -35,7 +35,8 @@ of them, so that picking it on the keyboard plays the JUNO sound.
 - While connected, picking a replaced sound on the keyboard sends your JUNO sound.
 - The manual gives names, not numbers. Names are matched to `GO-sounds.md`. A sound
   with no match is marked, and is linked by picking it on the keyboard and tapping its
-  name **(my call)**. How many match is not yet checked.
+  name **(my call)**. 45 of 554 names have no match, 19 of them drum sounds. A wrongly
+  matched name is corrected the same way, and a link can be removed with **Unlink**.
 - Tapping a sound anywhere in the app sends it on the channel the keyboard last used,
   so that it is heard after a button press **(my call)**.
 - Replacements are kept in the browser and included in Export and Import **(my call)**.
