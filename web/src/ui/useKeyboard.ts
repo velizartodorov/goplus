@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Keyboard, identify } from '../device/keyboard';
 import type { Transport } from '../midi/transport';
 import type { PartChanges, PartState, Patch } from '../protocol/blocks';
+import type { Setup } from '../setups/setups';
 
 export type Status = 'off' | 'reading' | 'on' | 'error';
 
@@ -16,6 +17,7 @@ export function useKeyboard(timeoutMs?: number) {
   const [status, setStatus] = useState<Status>('off');
   const [parts, setParts] = useState<PartState[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [undoable, setUndoable] = useState<Undo | null>(null);
   const [playing, setPlaying] = useState<Patch | null>(null);
   const lastUndo = useRef<Undo | null>(null);
@@ -45,6 +47,7 @@ export function useKeyboard(timeoutMs?: number) {
       const current = ++session.current;
       setStatus('reading');
       setMessage(null);
+      setNotice(null);
       try {
         const board = keyboard.current ?? new Keyboard(target, await identify(target, timeoutMs), timeoutMs);
         const read = await board.readParts();
@@ -91,6 +94,17 @@ export function useKeyboard(timeoutMs?: number) {
       refresh,
       change,
       stopPreview,
+      async apply(setup: Setup) {
+        const board = keyboard.current;
+        if (!board || !transport.current) return;
+        stopPreview();
+        remember(null);
+        setStatus('reading');
+        const { failed } = await board.applySetup(setup.parts);
+        if (board !== keyboard.current || !(await readAll(transport.current))) return;
+        if (failed.length) setMessage(`"${setup.name}" did not apply to part ${failed.join(', ')}.`);
+        else setNotice(`Sent "${setup.name}" to the keyboard.`);
+      },
       async preview(part: number, patch: Patch) {
         if (!(await change(part, { patch }))) return;
         demo.current = true;
@@ -122,5 +136,5 @@ export function useKeyboard(timeoutMs?: number) {
     };
   }, [timeoutMs]);
 
-  return { status, parts, message, playing, canUndo: undoable !== null, ...actions };
+  return { status, parts, message, notice, playing, canUndo: undoable !== null, ...actions };
 }

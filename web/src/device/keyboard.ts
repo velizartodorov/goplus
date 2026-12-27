@@ -1,6 +1,6 @@
 import type { Transport } from '../midi/transport';
 import {
-  DEMO_ADDRESS, PART_COUNT, PART_SIZE, ZONE_SIZE, decodePart, encodePart, partAddress, zoneAddress,
+  ALWAYS_ON_PART, DEMO_ADDRESS, PART_COUNT, PART_SIZE, ZONE_SIZE, decodePart, encodePart, partAddress, zoneAddress,
   type PartChanges, type PartState,
 } from '../protocol/blocks';
 import { IDENTITY_REQUEST, buildDt1, buildRq1, parseDt1, parseIdentity, type Model } from '../protocol/sysex';
@@ -36,6 +36,14 @@ function exchange<T>(transport: Transport, request: number[], match: (reply: num
       reject(error);
     }
   });
+}
+
+function isTaken(wanted: PartState, answered: PartState) {
+  const expected = { ...wanted, on: wanted.part === ALWAYS_ON_PART || wanted.on };
+  return (
+    (['volume', 'on', 'octave', 'lowKey', 'highKey'] as const).every((key) => answered[key] === expected[key]) &&
+    (['msb', 'lsb', 'pc'] as const).every((key) => answered.patch[key] === expected.patch[key])
+  );
 }
 
 export const identify = (transport: Transport, timeoutMs = REPLY_TIMEOUT_MS): Promise<Model> =>
@@ -84,9 +92,10 @@ export class Keyboard {
 
   async applySetup(parts: PartState[]): Promise<{ failed: number[] }> {
     const failed: number[] = [];
-    for (const { part, ...changes } of parts) {
+    for (const wanted of parts) {
+      const { part, ...changes } = wanted;
       try {
-        await this.changePart(part, changes);
+        if (!isTaken(wanted, await this.changePart(part, changes))) failed.push(part);
       } catch {
         failed.push(part);
       }

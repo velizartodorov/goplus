@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ConnectPanel, type RequestAccess } from './ConnectPanel';
 import { PartControls } from './PartControls';
 import { PartsList } from './PartsList';
+import { SetupsPanel } from './SetupsPanel';
 import { SoundPicker } from './SoundPicker';
 import { describePart } from './describePart';
 import { useKeyboard } from './useKeyboard';
@@ -11,6 +12,9 @@ const browserAccess: RequestAccess | undefined =
     ? () => navigator.requestMIDIAccess({ sysex: true })
     : undefined;
 
+const TABS = ['Parts', 'Setups'] as const;
+type Tab = (typeof TABS)[number];
+
 interface Props {
   requestAccess?: RequestAccess;
   timeoutMs?: number;
@@ -19,8 +23,9 @@ interface Props {
 export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
   const keyboard = useKeyboard(timeoutMs);
   const [selected, setSelected] = useState<number | null>(null);
-  const { status, parts, message, playing } = keyboard;
-  const editing = status === 'on' ? parts.find((part) => part.part === selected) : undefined;
+  const { status, parts, message, notice, playing } = keyboard;
+  const [tab, setTab] = useState<Tab>('Parts');
+  const editing = status === 'on' && tab === 'Parts' ? parts.find((part) => part.part === selected) : undefined;
 
   const select = (part: number | null) => {
     keyboard.stopPreview();
@@ -36,14 +41,36 @@ export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
       <ConnectPanel requestAccess={requestAccess} onConnect={keyboard.connect} onUnplug={keyboard.disconnect} />
       {status === 'reading' && <p>Reading the keyboard…</p>}
       {message && <p role="alert">{message}</p>}
+      {notice && <p>{notice}</p>}
       {status === 'error' && <button onClick={() => void keyboard.refresh()}>Retry</button>}
       {status === 'on' && <button onClick={() => void keyboard.refresh()}>Refresh</button>}
-      {parts.length > 0 && (
-        <div className={editing ? 'layout picking' : 'layout'}>
-          <section className={status === 'on' || status === 'reading' ? 'parts' : 'parts stale'}>
-            {(status === 'off' || status === 'error') && <p>Last seen</p>}
-            <PartsList parts={parts} selected={selected} onSelect={select} />
-          </section>
+      <nav className="row">
+        {TABS.map((name) => (
+          <button
+            key={name}
+            aria-pressed={tab === name}
+            onClick={() => {
+              select(null);
+              setTab(name);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </nav>
+      <div className={editing ? 'layout picking' : 'layout'}>
+        <section className={status === 'on' || status === 'reading' || tab === 'Setups' ? 'parts' : 'parts stale'}>
+          {tab === 'Setups' ? (
+            <SetupsPanel connected={status === 'on'} snapshot={keyboard.refresh} onApply={(setup) => void keyboard.apply(setup)} />
+          ) : (
+            parts.length > 0 && (
+              <>
+                {(status === 'off' || status === 'error') && <p>Last seen</p>}
+                <PartsList parts={parts} selected={selected} onSelect={select} />
+              </>
+            )
+          )}
+        </section>
           {editing && (
             <section className="picker">
               <div className="row">
@@ -71,8 +98,7 @@ export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
               />
             </section>
           )}
-        </div>
-      )}
+      </div>
     </main>
   );
 }

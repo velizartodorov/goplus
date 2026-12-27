@@ -65,6 +65,20 @@ describe('keyboard', () => {
     expect(simulator.demo).toBe(0);
   });
 
+  it('reports a part the keyboard did not take', async () => {
+    const simulator = createSimulator();
+    const second = buildDt1('GK', partAddress(2), []).slice(8, 12).join();
+    const lossy: Transport = {
+      send: (message) => {
+        if (message[7] !== 0x12 || message.slice(8, 12).join() !== second) simulator.send(message);
+      },
+      subscribe: (listener) => simulator.subscribe(listener),
+    };
+    const keyboard = new Keyboard(lossy, 'GK', 20);
+    const wanted = (await keyboard.readParts()).map((p) => ({ ...p, volume: 55, on: p.part !== 1 && p.on }));
+    expect(await keyboard.applySetup(wanted)).toEqual({ failed: [2] });
+  });
+
   it('reports the parts that failed to apply and carries on', async () => {
     const simulator = createSimulator();
     const thirdPart = buildDt1('GK', partAddress(3), []).slice(8, 12).join();
