@@ -5,6 +5,19 @@ GO:Plus gives you access to a wider range of sounds and performance features nor
 
 Empirical evidence suggests a near-identical synth engine to the Roland Juno-DS (excluding sample-based sounds), with lineage tracing back to Fantom and XV series synths.
 
+## Web app
+
+Pick and swap sounds by name in a browser: <https://velizartodorov.github.io/goplus/>
+
+* **Browsers:** Chrome or Edge on a laptop, or Chrome on Android. iPhone and iPad are not supported.
+* **Connecting:** use a USB cable (a phone needs a USB adapter), press **Connect** and allow MIDI access.
+* **Without a keyboard:** **Try without keyboard** runs against a pretend one.
+* **Setups:** they stay in that browser on that device. Use **Export** and **Import** to move or back them up.
+
+To work on it: `cd web`, `npm install`, `npm run dev`; `npm test` runs the tests.
+
+On Windows, `goplus.py` may pick the built-in synth and hang. Name the keyboard: `python goplus.py -p GO:KEYS part show 1`.
+
 ## Features
 * **Enable Splits and Layers:** Combine multiple sounds to create richer performances.
 * **Access Hidden Patches:** Discover a vast library of additional instrument sounds normally not available on your keyboard.
