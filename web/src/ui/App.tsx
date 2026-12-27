@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ButtonsPanel } from './ButtonsPanel';
+import { OnButtonsPanel } from './OnButtonsPanel';
 import { ConnectPanel, type RequestAccess } from './ConnectPanel';
 import { PartControls } from './PartControls';
 import { PartsList } from './PartsList';
@@ -14,7 +15,7 @@ const browserAccess: RequestAccess | undefined =
     ? () => navigator.requestMIDIAccess({ sysex: true })
     : undefined;
 
-const TABS = ['Parts', 'Buttons', 'Setups'] as const;
+const TABS = ['Parts', 'Buttons', 'On buttons', 'Setups'] as const;
 type Tab = (typeof TABS)[number];
 
 interface Props {
@@ -83,7 +84,18 @@ export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
           />
         </section>
       )}
-      <div className={editing ? 'layout picking' : 'layout'} hidden={tab === 'Buttons'}>
+      {tab === 'On buttons' && (
+        <section>
+          <OnButtonsPanel
+            connected={status === 'on'}
+            slots={keyboard.slots}
+            kept={keyboard.kept}
+            onRead={() => void keyboard.readSlots()}
+            onPut={(button, patch) => void keyboard.putOnButton(button, patch)}
+          />
+        </section>
+      )}
+      <div className={editing ? 'layout picking' : 'layout'} hidden={tab === 'Buttons' || tab === 'On buttons'}>
         <section className={status === 'on' || status === 'reading' || tab !== 'Parts' ? 'parts' : 'parts stale'}>
           {tab === 'Setups' ? (
             <SetupsPanel

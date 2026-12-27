@@ -1,8 +1,9 @@
 import type { Transport } from '../midi/transport';
+import { selectSound } from './picks';
 import {
   ALWAYS_ON_PART, DEMO_ADDRESS, KEYS_PATCH_ADDRESS, PART_COUNT, PART_SIZE, SETUP_ADDRESS, SETUP_SIZE, ZONE_SIZE,
   decodeKeysPatch, decodePart, encodeKeysPatch, encodePart, isSingleSound, partAddress, zoneAddress,
-  type PartChanges, type PartState,
+  type PartChanges, type PartState, type Patch,
 } from '../protocol/blocks';
 import { IDENTITY_REQUEST, buildDt1, buildRq1, parseDt1, parseIdentity, type Model } from '../protocol/sysex';
 
@@ -20,6 +21,7 @@ export class Unconfirmed extends Error {
 
 export const REPLY_TIMEOUT_MS = 2000;
 const WRITE_GAP_MS = 20;
+const SETTLE_MS = 200;
 
 function exchange<T>(transport: Transport, request: number[], match: (reply: number[]) => T | null, timeoutMs: number) {
   return new Promise<T>((resolve, reject) => {
@@ -98,6 +100,22 @@ export class Keyboard {
         throw new Unconfirmed();
       }
     });
+  }
+
+  /** The sound a part holds, which in single-sound mode is what its tone button plays. */
+  readSlot(part: number): Promise<Patch> {
+    return this.enqueue(async () => {
+      const { partBytes, zoneBytes } = await this.readBlocks(part);
+      return decodePart(part, partBytes, zoneBytes).patch;
+    });
+  }
+
+  async putSlot(part: number, patch: Patch): Promise<Patch> {
+    await this.enqueue(async () => {
+      selectSound(this.transport, part - 1, patch);
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+    });
+    return this.readSlot(part);
   }
 
   playDemo(part: number): Promise<void> {

@@ -52,6 +52,17 @@ export function createSimulator(model: Model = 'GK'): Simulator {
     if (block) reply(buildDt1(model, address, block));
   }
 
+  const banks = new Map<number, { msb: number; lsb: number }>();
+
+  // Bank and program messages change the sound of the part that listens on that channel.
+  function takeChannelMessage([status, data1, data2]: number[]) {
+    const channel = status & 0x0f;
+    const bank = banks.get(channel) ?? { msb: FIRST_PATCH.msb, lsb: FIRST_PATCH.lsb };
+    if ((status & 0xf0) === 0xb0) banks.set(channel, data1 === 0 ? { ...bank, msb: data2 } : { ...bank, lsb: data2 });
+    if ((status & 0xf0) !== 0xc0) return;
+    memory.get(partAddress(channel + 1))!.splice(4, 3, bank.msb, bank.lsb, data1);
+  }
+
   const simulator: Simulator = {
     sent: [],
     silent: false,
@@ -69,6 +80,7 @@ export function createSimulator(model: Model = 'GK'): Simulator {
     send(message) {
       simulator.sent.push(message);
       if (simulator.silent) return;
+      if (message[0] !== 0xf0) return takeChannelMessage(message);
       if (message.join() === IDENTITY_REQUEST.join()) return reply(identityReply);
       if (message[COMMAND_INDEX] === RQ1_COMMAND) return answerRead(message);
       const write = parseDt1(message, model);

@@ -59,3 +59,15 @@ of them, so that picking it on the keyboard plays the JUNO sound.
 
 Unit tests against the pretend keyboard, extended to announce picks; then the checks
 above on the real keyboard.
+
+## One sound per button, without a computer
+
+Found later on a GO:KEYS: a tone button plays the sound its part holds (Organ is part 2),
+and that survived switching off. Pressing − or + replaces it with a built-in sound.
+
+- An **On buttons** tab shows what each button's part holds, puts a sound on it, and
+  offers to send it again if it has changed.
+- Channels for Strings, Brass, Bass, FX/Guitar and Drum are inferred, and only Organ was
+  tested through switching off.
+- Once you have put sounds on buttons, the app no longer sends a tapped sound to every
+  part before the first button press, because that would overwrite them.

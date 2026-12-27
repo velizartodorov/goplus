@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Keyboard, Unconfirmed, identify, isTaken } from '../device/keyboard';
-import { listenForPicks, selectSound, type Pick } from '../device/picks';
+import { BUTTON_CHANNEL, listenForPicks, selectSound, type Pick } from '../device/picks';
+import { loadKept, saveKept, type Kept } from '../slots/kept';
 import type { Transport } from '../midi/transport';
 import type { PartChanges, PartState, Patch } from '../protocol/blocks';
 import { browserStorage, type Setup } from '../setups/setups';
@@ -13,8 +14,9 @@ interface Undo {
   patch: Patch;
 }
 
-// Channels of Piano, Organ, Strings, Brass, Bass, Synth, FX/Guitar and Drum.
-const BUTTON_CHANNELS = [0, 1, 2, 3, 4, 5, 6, 9];
+const BUTTON_CHANNELS = Object.values(BUTTON_CHANNEL).sort((a, b) => a - b);
+const PRESS_FIRST =
+  'Press any sound button on the keyboard once, then tap again. Sending before that could overwrite the sounds you put on your buttons.';
 
 const NOT_SENT = "The change didn't reach the keyboard.";
 const NOT_TAKEN = 'The keyboard did not take the change.';
@@ -36,6 +38,9 @@ export function useKeyboard(timeoutMs?: number) {
   const picked = useRef<Pick | null>(null);
   const currentSwaps = useRef(swaps);
   const stopListening = useRef<(() => void) | null>(null);
+  const [kept, setKept] = useState(loadKept);
+  const currentKept = useRef<Kept>(kept);
+  const [slots, setSlots] = useState<Record<string, Patch> | null>(null);
   const lastUndo = useRef<Undo | null>(null);
   const demo = useRef(false);
   const previewRequest = useRef(0);
@@ -93,6 +98,7 @@ export function useKeyboard(timeoutMs?: number) {
     function sayOnPickedChannel(patch: Patch) {
       const target = transport.current;
       if (!target) return;
+      if (!picked.current && Object.keys(currentKept.current).length) return setNotice(PRESS_FIRST);
       const channels = picked.current ? [picked.current.channel] : BUTTON_CHANNELS;
       channels.forEach((channel) => selectSound(target, channel, patch));
     }
@@ -136,8 +142,36 @@ export function useKeyboard(timeoutMs?: number) {
       if (wasPlaying) void keyboard.current?.stopDemo();
     }
 
+    async function readSlots() {
+      const board = keyboard.current;
+      if (!board) return;
+      try {
+        const read: Record<string, Patch> = {};
+        for (const [button, channel] of Object.entries(BUTTON_CHANNEL)) read[button] = await board.readSlot(channel + 1);
+        setSlots(read);
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : String(error));
+      }
+    }
+
     return {
       refresh,
+      readSlots,
+      async putOnButton(button: string, patch: Patch) {
+        const board = keyboard.current;
+        if (!board) return;
+        try {
+          const held = await board.putSlot(BUTTON_CHANNEL[button] + 1, patch);
+          setSlots((old) => ({ ...old, [button]: held }));
+          if (!isSamePatch(held, patch)) return setMessage(NOT_TAKEN);
+          currentKept.current = { ...currentKept.current, [button]: patch };
+          setKept(currentKept.current);
+          saveKept(currentKept.current);
+          setMessage(null);
+        } catch (error) {
+          setMessage(error instanceof Error ? error.message : NOT_SENT);
+        }
+      },
       changeSwaps(next: Swaps) {
         currentSwaps.current = next;
         setSwaps(next);
@@ -145,7 +179,7 @@ export function useKeyboard(timeoutMs?: number) {
       },
       async sendToKeys(patch: Patch) {
         if (!keyboard.current) return;
-        if (picked.current) sayOnPickedChannel(patch);
+        if (picked.current || Object.keys(currentKept.current).length) sayOnPickedChannel(patch);
         else await change(1, { patch }, false);
       },
       change,
@@ -201,5 +235,5 @@ export function useKeyboard(timeoutMs?: number) {
     };
   }, [timeoutMs]);
 
-  return { status, parts, message, notice, singleSound, swaps, swapsUnsaved, lastPick, playing, undoPart: undoable?.part ?? null, ...actions };
+  return { status, parts, message, notice, singleSound, swaps, swapsUnsaved, lastPick, kept, slots, playing, undoPart: undoable?.part ?? null, ...actions };
 }
