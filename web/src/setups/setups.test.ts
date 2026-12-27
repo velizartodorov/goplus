@@ -45,8 +45,22 @@ describe('setups', () => {
     expect(loadSetups(localStorage)).toEqual([]);
   });
 
+  it('keeps the readable setups when one is damaged, and copies the old data before saving', () => {
+    const stored = JSON.stringify({ version: 1, setups: [setup('Good'), { name: 'Bad', parts: [] }] });
+    localStorage.setItem('goplus.setups', stored);
+    expect(loadSetups(localStorage).map((s) => s.name)).toEqual(['Good']);
+    expect(saveSetups(localStorage, loadSetups(localStorage))).toBe(true);
+    expect(localStorage.getItem('goplus.setups.backup')).toBe(stored);
+  });
+
+  it('loads back whatever octave the keyboard reported', () => {
+    const odd = { name: 'Odd', parts: setup('x').parts.map((p) => ({ ...p, octave: -64 })) };
+    saveSetups(localStorage, [odd]);
+    expect(loadSetups(localStorage)).toEqual([odd]);
+  });
+
   it('says when saving fails', () => {
-    const full = { setItem: vi.fn(() => { throw new Error('full'); }) } as unknown as Storage;
+    const full = { getItem: () => null, setItem: vi.fn(() => { throw new Error('full'); }) } as unknown as Storage;
     expect(saveSetups(full, [])).toBe(false);
   });
 });

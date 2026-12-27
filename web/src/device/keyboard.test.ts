@@ -57,6 +57,32 @@ describe('keyboard', () => {
     expect((await keyboard.readPart(1)).patch).toEqual(BASS);
   });
 
+  const writes = (sent: number[][]) => sent.filter((message) => message[7] === 0x12);
+
+  it('writes only the block that changed', async () => {
+    const { simulator, keyboard } = setup();
+    await keyboard.changePart(2, { patch: STRINGS });
+    expect(writes(simulator.sent).map((m) => m[10])).toEqual([0x21]);
+    simulator.sent.length = 0;
+    await keyboard.changePart(2, { octave: 1 });
+    expect(writes(simulator.sent).map((m) => m[10])).toEqual([0x51]);
+  });
+
+  it('leaves the keyboard time to take a write before the next message', async () => {
+    const simulator = createSimulator();
+    const times: number[] = [];
+    const timed: Transport = {
+      send: (message) => {
+        times.push(performance.now());
+        simulator.send(message);
+      },
+      subscribe: (listener) => simulator.subscribe(listener),
+    };
+    await new Keyboard(timed, 'GK', 200).changePart(2, { patch: STRINGS });
+    const write = simulator.sent.findIndex((message) => message[7] === 0x12);
+    expect(times[write + 1] - times[write]).toBeGreaterThanOrEqual(15);
+  });
+
   it('plays and stops the demo', async () => {
     const { simulator, keyboard } = setup();
     await keyboard.playDemo(3);

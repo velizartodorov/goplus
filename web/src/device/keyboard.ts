@@ -11,7 +11,14 @@ export class NoReply extends Error {
   }
 }
 
+export class Unconfirmed extends Error {
+  constructor() {
+    super('The keyboard did not answer, so the change may or may not have been made. Press Refresh.');
+  }
+}
+
 export const REPLY_TIMEOUT_MS = 2000;
+const WRITE_GAP_MS = 20;
 
 function exchange<T>(transport: Transport, request: number[], match: (reply: number[]) => T | null, timeoutMs: number) {
   return new Promise<T>((resolve, reject) => {
@@ -38,13 +45,16 @@ function exchange<T>(transport: Transport, request: number[], match: (reply: num
   });
 }
 
-function isTaken(wanted: PartState, answered: PartState) {
-  const expected = { ...wanted, on: wanted.part === ALWAYS_ON_PART || wanted.on };
+export function isTaken(part: number, changes: PartChanges, answered: PartState) {
+  const expected = { ...changes, ...(changes.on !== undefined && { on: part === ALWAYS_ON_PART || changes.on }) };
+  const { patch, ...rest } = expected;
   return (
-    (['volume', 'on', 'octave', 'lowKey', 'highKey'] as const).every((key) => answered[key] === expected[key]) &&
-    (['msb', 'lsb', 'pc'] as const).every((key) => answered.patch[key] === expected.patch[key])
+    (Object.keys(rest) as (keyof typeof rest)[]).every((key) => answered[key] === rest[key]) &&
+    (!patch || (['msb', 'lsb', 'pc'] as const).every((key) => answered.patch[key] === patch[key]))
   );
 }
+
+const isSameBlock = (a: number[], b: number[]) => a.every((byte, i) => byte === b[i]);
 
 export const identify = (transport: Transport, timeoutMs = REPLY_TIMEOUT_MS): Promise<Model> =>
   exchange(transport, IDENTITY_REQUEST, parseIdentity, timeoutMs);
@@ -75,15 +85,19 @@ export class Keyboard {
     return this.enqueue(async () => {
       const current = await this.readBlocks(part);
       const next = encodePart(part, current.partBytes, current.zoneBytes, changes);
-      this.write(partAddress(part), next.partBytes);
-      this.write(zoneAddress(part), next.zoneBytes);
-      const answered = await this.readBlocks(part);
-      return decodePart(part, answered.partBytes, answered.zoneBytes);
+      if (!isSameBlock(current.partBytes, next.partBytes)) await this.write(partAddress(part), next.partBytes);
+      if (!isSameBlock(current.zoneBytes, next.zoneBytes)) await this.write(zoneAddress(part), next.zoneBytes);
+      try {
+        const answered = await this.readBlocks(part).catch(() => this.readBlocks(part));
+        return decodePart(part, answered.partBytes, answered.zoneBytes);
+      } catch {
+        throw new Unconfirmed();
+      }
     });
   }
 
   playDemo(part: number): Promise<void> {
-    return this.enqueue(async () => this.write(DEMO_ADDRESS, [part]));
+    return this.enqueue(() => this.write(DEMO_ADDRESS, [part]));
   }
 
   stopDemo(): Promise<void> {
@@ -95,7 +109,7 @@ export class Keyboard {
     for (const wanted of parts) {
       const { part, ...changes } = wanted;
       try {
-        if (!isTaken(wanted, await this.changePart(part, changes))) failed.push(part);
+        if (!isTaken(part, changes, await this.changePart(part, changes))) failed.push(part);
       } catch {
         failed.push(part);
       }
@@ -109,8 +123,9 @@ export class Keyboard {
     return result;
   }
 
-  private write(address: number, data: number[]) {
+  private async write(address: number, data: number[]) {
     this.transport.send(buildDt1(this.model, address, data));
+    await new Promise((resolve) => setTimeout(resolve, WRITE_GAP_MS));
   }
 
   private read(address: number, size: number): Promise<number[]> {

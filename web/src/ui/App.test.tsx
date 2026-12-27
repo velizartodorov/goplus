@@ -13,7 +13,8 @@ describe('connecting and parts', () => {
   it('shows parts 1-4 with sound names after Try without keyboard', async () => {
     render(<App />);
     click('Try without keyboard');
-    await screen.findByText('Connected');
+    await screen.findByText('Pretend keyboard');
+    expect(screen.queryByText('Connected')).toBeNull();
     expect(partButton(1).getAttribute('aria-label')).toBe('Part 1: 88StageGrand, Piano, On, C-1 – G9');
     expect(partButton(2).getAttribute('aria-label')).toContain('Ac Bass 1');
     expect(screen.queryByRole('button', { name: /^Part 5:/ })).toBeNull();

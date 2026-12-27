@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Keyboard, identify } from '../device/keyboard';
+import { Keyboard, Unconfirmed, identify, isTaken } from '../device/keyboard';
 import type { Transport } from '../midi/transport';
 import type { PartChanges, PartState, Patch } from '../protocol/blocks';
 import type { Setup } from '../setups/setups';
@@ -12,6 +12,10 @@ interface Undo {
 }
 
 const NOT_SENT = "The change didn't reach the keyboard.";
+const NOT_TAKEN = 'The keyboard did not take the change.';
+const NO_DEMO = "The demo didn't start.";
+
+const isSamePatch = (a: Patch, b: Patch) => a.msb === b.msb && a.lsb === b.lsb && a.pc === b.pc;
 
 export function useKeyboard(timeoutMs?: number) {
   const [status, setStatus] = useState<Status>('off');
@@ -22,6 +26,7 @@ export function useKeyboard(timeoutMs?: number) {
   const [playing, setPlaying] = useState<Patch | null>(null);
   const lastUndo = useRef<Undo | null>(null);
   const demo = useRef(false);
+  const previewRequest = useRef(0);
   const transport = useRef<Transport | null>(null);
   const keyboard = useRef<Keyboard | null>(null);
   const latest = useRef<PartState[]>([]);
@@ -73,21 +78,29 @@ export function useKeyboard(timeoutMs?: number) {
         const answered = await board.changePart(part, changes);
         if (board !== keyboard.current) return false;
         const before = latest.current.find((old) => old.part === part);
-        if (undoStep && changes.patch && before) remember({ part, patch: before.patch });
         show(latest.current.map((old) => (old.part === part ? answered : old)));
-        setMessage(null);
-        return true;
-      } catch {
-        setMessage(NOT_SENT);
+        const taken = isTaken(part, changes, answered);
+        setMessage(taken ? null : NOT_TAKEN);
+        if (taken && undoStep && changes.patch && before && !isSamePatch(before.patch, changes.patch)) {
+          remember({ part, patch: before.patch });
+        }
+        return taken;
+      } catch (error) {
+        setMessage(error instanceof Unconfirmed ? error.message : NOT_SENT);
         return false;
       }
     }
 
-    function stopPreview() {
-      if (!demo.current) return;
+    function resetPreview() {
+      previewRequest.current++;
       demo.current = false;
       setPlaying(null);
-      void keyboard.current?.stopDemo();
+    }
+
+    function stopPreview() {
+      const wasPlaying = demo.current;
+      resetPreview();
+      if (wasPlaying) void keyboard.current?.stopDemo();
     }
 
     return {
@@ -106,10 +119,16 @@ export function useKeyboard(timeoutMs?: number) {
         else setNotice(`Sent "${setup.name}" to the keyboard.`);
       },
       async preview(part: number, patch: Patch) {
-        if (!(await change(part, { patch }))) return;
+        const request = ++previewRequest.current;
+        if (!(await change(part, { patch })) || request !== previewRequest.current) return;
         demo.current = true;
         setPlaying(patch);
-        await keyboard.current?.playDemo(part);
+        try {
+          await keyboard.current?.playDemo(part);
+        } catch {
+          resetPreview();
+          setMessage(NO_DEMO);
+        }
       },
       async undo() {
         const step = lastUndo.current;
@@ -117,8 +136,7 @@ export function useKeyboard(timeoutMs?: number) {
         if (await change(step.part, { patch: step.patch }, false)) remember(null);
       },
       async connect(next: Transport) {
-        demo.current = false;
-        setPlaying(null);
+        resetPreview();
         remember(null);
         transport.current = next;
         keyboard.current = null;
@@ -126,8 +144,7 @@ export function useKeyboard(timeoutMs?: number) {
       },
       disconnect() {
         session.current++;
-        demo.current = false;
-        setPlaying(null);
+        resetPreview();
         remember(null);
         transport.current = null;
         keyboard.current = null;
@@ -136,5 +153,5 @@ export function useKeyboard(timeoutMs?: number) {
     };
   }, [timeoutMs]);
 
-  return { status, parts, message, notice, playing, canUndo: undoable !== null, ...actions };
+  return { status, parts, message, notice, playing, undoPart: undoable?.part ?? null, ...actions };
 }

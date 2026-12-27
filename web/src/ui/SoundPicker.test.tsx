@@ -81,6 +81,61 @@ describe('swapping sounds', () => {
     expect((screen.getByRole('combobox', { name: 'Octave' }) as HTMLSelectElement).value).toBe('-1');
   });
 
+  it('choosing the sound the part already has keeps Undo', async () => {
+    await openStrings();
+    click('Play JUNO Strings');
+    await screen.findByRole('button', { name: 'Stop JUNO Strings' });
+    click('JUNO Strings');
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Stop JUNO Strings' })).toBeNull());
+    click('Refresh');
+    await screen.findByText('Connected');
+    fireEvent.click(partButton(2));
+    click('Undo');
+    await holds(2, 'Ac Bass 1');
+  });
+
+  it('Undo is only offered on the part that was changed', async () => {
+    await openStrings();
+    click('JUNO Strings');
+    await holds(2, 'JUNO Strings');
+    fireEvent.click(partButton(1));
+    expect((screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('says when the keyboard does not take a change', async () => {
+    const { simulator } = await openStrings();
+    const send = simulator.send;
+    simulator.send = (message) => {
+      if (message[7] !== 0x12) send(message);
+    };
+    click('JUNO Strings');
+    await screen.findByText('The keyboard did not take the change.');
+    expect(partLabel(2)).toContain('Ac Bass 1');
+    expect((screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('says the result is unknown when the answer after a change is lost', async () => {
+    const { simulator } = await openStrings();
+    const send = simulator.send;
+    simulator.send = (message) => {
+      send(message);
+      if (message[7] === 0x12) simulator.silent = true;
+    };
+    click('JUNO Strings');
+    await screen.findByText(/may or may not have been made/, {}, { timeout: 2000 });
+  });
+
+  it.each([
+    { name: 'closing the picker', next: () => click('Back to parts') },
+    { name: 'choosing another sound', next: () => click('Chamber Str1') },
+  ])('does not start a demo after $name', async ({ next }) => {
+    const { simulator } = await openStrings();
+    click('Play JUNO Strings');
+    next();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(simulator.demo).toBe(0);
+  });
+
   it('a failed change keeps the old sound and says so', async () => {
     const { simulator } = await openStrings();
     simulator.silent = true;

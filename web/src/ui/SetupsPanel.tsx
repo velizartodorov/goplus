@@ -1,8 +1,12 @@
 import { useState } from 'react';
-import { addSetup, deleteSetup, exportSetups, importSetups, loadSetups, renameSetup, saveSetups, type Setup } from '../setups/setups';
+import {
+  addSetup, browserStorage, deleteSetup, exportSetups, importSetups, loadSetups, readSetups, renameSetup, saveSetups,
+  type Setup,
+} from '../setups/setups';
 import type { PartState } from '../protocol/blocks';
 
 const NOT_SAVED = 'Could not save in this browser. Export your setups to keep them.';
+const DAMAGED = 'Some saved setups could not be read. A copy of the old data is kept when you next save.';
 const EXPORT_NAME = 'goplus-setups.json';
 
 interface Props {
@@ -20,18 +24,19 @@ function download(setups: Setup[]) {
 }
 
 export function SetupsPanel({ connected, snapshot, onApply }: Props) {
-  const [setups, setSetups] = useState(() => loadSetups(localStorage));
+  const [setups, setSetups] = useState(() => loadSetups(browserStorage));
+  const [damaged] = useState(() => readSetups(browserStorage).damaged !== null);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
   const keep = (change: (current: Setup[]) => Setup[]) => {
     const next = change(loadOr(setups));
     setSetups(next);
-    setProblem(saveSetups(localStorage, next) ? null : NOT_SAVED);
+    setProblem(saveSetups(browserStorage, next) ? null : NOT_SAVED);
   };
 
   const loadOr = (fallback: Setup[]) => {
-    const stored = loadSetups(localStorage);
+    const stored = loadSetups(browserStorage);
     return stored.length ? stored : fallback;
   };
 
@@ -98,6 +103,7 @@ export function SetupsPanel({ connected, snapshot, onApply }: Props) {
           />
         </label>
       </div>
+      {damaged && <p role="alert">{DAMAGED}</p>}
       {problem && <p role="alert">{problem}</p>}
     </>
   );

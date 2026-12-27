@@ -89,6 +89,22 @@ describe('setups', () => {
     screen.getByText(/Could not save in this browser/);
   });
 
+  it('opens when the browser blocks storage', async () => {
+    await renderConnected();
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    click('Setups');
+    screen.getByRole('button', { name: 'Save setup' });
+  });
+
+  it('says when saved setups could not be read', async () => {
+    localStorage.setItem('goplus.setups', '{broken');
+    await renderConnected();
+    click('Setups');
+    screen.getByText(/Some saved setups could not be read/);
+  });
+
   it('renames, and asks before deleting', async () => {
     await renderConnected();
     await save('Jazz');

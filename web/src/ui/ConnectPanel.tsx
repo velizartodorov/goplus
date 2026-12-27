@@ -12,7 +12,7 @@ const NO_DEVICE = 'No MIDI device found. Plug the keyboard in with a USB cable a
 
 interface Props {
   requestAccess?: RequestAccess;
-  onConnect(transport: Transport): void;
+  onConnect(transport: Transport, isPretend: boolean): void;
   onUnplug(): void;
 }
 
@@ -30,7 +30,7 @@ export function ConnectPanel({ requestAccess, onConnect, onUnplug }: Props) {
     if (!access.current) return;
     connectedId.current = id;
     setPorts([]);
-    onConnect(openPort(access.current, id));
+    onConnect(openPort(access.current, id), false);
   }
 
   function watchForUnplug(midi: MIDIAccess) {
@@ -63,7 +63,7 @@ export function ConnectPanel({ requestAccess, onConnect, onUnplug }: Props) {
     setProblem(null);
     setPorts([]);
     connectedId.current = null;
-    onConnect(createSimulator());
+    onConnect(createSimulator(), true);
   }
 
   return (

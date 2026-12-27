@@ -25,6 +25,7 @@ export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
   const [selected, setSelected] = useState<number | null>(null);
   const { status, parts, message, notice, playing } = keyboard;
   const [tab, setTab] = useState<Tab>('Parts');
+  const [pretend, setPretend] = useState(false);
   const editing = status === 'on' && tab === 'Parts' ? parts.find((part) => part.part === selected) : undefined;
 
   const select = (part: number | null) => {
@@ -36,9 +37,12 @@ export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
     <main>
       <header>
         <h1>GO:Plus</h1>
-        <span className={status}>{status === 'on' ? 'Connected' : 'Not connected'}</span>
+        <span className={status}>{status !== 'on' ? 'Not connected' : pretend ? 'Pretend keyboard' : 'Connected'}</span>
       </header>
-      <ConnectPanel requestAccess={requestAccess} onConnect={keyboard.connect} onUnplug={keyboard.disconnect} />
+      <ConnectPanel requestAccess={requestAccess} onConnect={(transport, isPretend) => {
+          setPretend(isPretend);
+          void keyboard.connect(transport);
+        }} onUnplug={keyboard.disconnect} />
       {status === 'reading' && <p>Reading the keyboard…</p>}
       {message && <p role="alert">{message}</p>}
       {notice && <p>{notice}</p>}
@@ -76,7 +80,7 @@ export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
               <div className="row">
                 <button className="back" onClick={() => select(null)}>Back to parts</button>
                 <h2>Part {editing.part}: {describePart(editing).name}</h2>
-                <button disabled={!keyboard.canUndo} onClick={() => void keyboard.undo()}>Undo</button>
+                <button disabled={keyboard.undoPart !== editing.part} onClick={() => void keyboard.undo()}>Undo</button>
               </div>
               <PartControls
                 key={editing.part}
