@@ -1,4 +1,5 @@
-import { SOUNDS, type Sound } from './sounds';
+import type { Patch } from '../protocol/blocks';
+import { SOUNDS, findSound, type Sound } from './sounds';
 
 // Tone names under each tone button, in the order of the GO:KEYS owner's manual (Tone List).
 const LISTS: Record<string, string> = {
@@ -20,6 +21,12 @@ export interface ButtonSound {
 
 const simplify = (name: string) => name.toLowerCase().replace(/^88/, '').replace(/[^a-z0-9+&]/g, '');
 
+// Names that differ from the sound list, with the number a GO:KEYS announced for them.
+const ANNOUNCED: Record<string, Patch> = {
+  'Synths:1': { msb: 87, lsb: 68, pc: 55 },
+  'Synths:6': { msb: 87, lsb: 68, pc: 47 },
+};
+
 function indexBy(key: (name: string) => string) {
   const index = new Map<string, Sound>();
   for (const sound of SOUNDS) if (!index.has(key(sound.name))) index.set(key(sound.name), sound);
@@ -33,6 +40,9 @@ const match = (name: string) => byExactName.get(name.toLowerCase()) ?? byName.ge
 export const BUTTONS: Record<string, ButtonSound[]> = Object.fromEntries(
   Object.entries(LISTS).map(([group, list]) => [
     group,
-    list.split('|').map((name, index) => ({ id: `${group}:${index + 1}`, name, sound: match(name) })),
+    list.split('|').map((name, index) => {
+      const id = `${group}:${index + 1}`;
+      return { id, name, sound: ANNOUNCED[id] ? findSound(SOUNDS, ANNOUNCED[id]) : match(name) };
+    }),
   ]),
 );

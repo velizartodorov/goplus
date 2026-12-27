@@ -15,6 +15,11 @@ describe('button lists', () => {
     expect(BUTTONS.Strings[43].sound?.patch).toEqual({ msb: 121, lsb: 0, pc: 52 });
   });
 
+  it('use the numbers a GO:KEYS announced for the first Synth sounds', () =>
+    expect(BUTTONS.Synths.slice(0, 7).map((entry) => Object.values(entry.sound!.patch))).toEqual([
+      [87, 68, 55], [87, 68, 59], [87, 69, 71], [87, 68, 80], [87, 68, 125], [87, 68, 47], [87, 70, 9],
+    ]));
+
   it('match the numbers the keyboard announced', () => {
     expect(BUTTONS.Organ[15].sound?.patch).toEqual({ msb: 87, lsb: 65, pc: 17 });
     expect(BUTTONS.Piano[0].sound?.patch).toEqual({ msb: 87, lsb: 64, pc: 1 });
