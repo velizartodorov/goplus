@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { Keyboard, Unconfirmed, identify, isTaken } from '../device/keyboard';
+import { listenForPicks, selectSound, type Pick } from '../device/picks';
 import type { Transport } from '../midi/transport';
 import type { PartChanges, PartState, Patch } from '../protocol/blocks';
-import type { Setup } from '../setups/setups';
+import { browserStorage, type Setup } from '../setups/setups';
+import { loadSwaps, replacementFor, saveSwaps, type Swaps } from '../swaps/swaps';
 
 export type Status = 'off' | 'reading' | 'on' | 'error';
 
@@ -25,6 +27,12 @@ export function useKeyboard(timeoutMs?: number) {
   const [notice, setNotice] = useState<string | null>(null);
   const [undoable, setUndoable] = useState<Undo | null>(null);
   const [playing, setPlaying] = useState<Patch | null>(null);
+  const [swaps, setSwaps] = useState(() => loadSwaps());
+  const [swapsUnsaved, setSwapsUnsaved] = useState(false);
+  const [lastPick, setLastPick] = useState<Pick | null>(null);
+  const picked = useRef<Pick | null>(null);
+  const currentSwaps = useRef(swaps);
+  const stopListening = useRef<(() => void) | null>(null);
   const lastUndo = useRef<Undo | null>(null);
   const demo = useRef(false);
   const previewRequest = useRef(0);
@@ -73,12 +81,29 @@ export function useKeyboard(timeoutMs?: number) {
       return transport.current ? readAll(transport.current) : null;
     }
 
+    const notePick = (pick: Pick | null) => {
+      picked.current = pick;
+      setLastPick(pick);
+    };
+
+    // After a button press the keys may play another part than 1, so say it on that channel too.
+    function sayOnPickedChannel(patch: Patch) {
+      if (transport.current && picked.current) selectSound(transport.current, picked.current.channel, patch);
+    }
+
+    function stopPicks() {
+      stopListening.current?.();
+      stopListening.current = null;
+      notePick(null);
+    }
+
     async function change(part: number, changes: PartChanges, undoStep = true): Promise<boolean> {
       const board = keyboard.current;
       if (!board) return false;
       try {
         const answered = await board.changePart(part, changes);
         if (board !== keyboard.current) return false;
+        if (changes.patch && part === 1 && board.singleSound) sayOnPickedChannel(changes.patch);
         const before = latest.current.find((old) => old.part === part);
         show(latest.current.map((old) => (old.part === part ? answered : old)));
         const taken = isTaken(part, changes, answered);
@@ -107,6 +132,16 @@ export function useKeyboard(timeoutMs?: number) {
 
     return {
       refresh,
+      changeSwaps(next: Swaps) {
+        currentSwaps.current = next;
+        setSwaps(next);
+        setSwapsUnsaved(!saveSwaps(browserStorage, next));
+      },
+      async sendToKeys(patch: Patch) {
+        if (!keyboard.current) return;
+        if (picked.current) sayOnPickedChannel(patch);
+        else await change(1, { patch }, false);
+      },
       change,
       stopPreview,
       async apply(setup: Setup) {
@@ -142,10 +177,13 @@ export function useKeyboard(timeoutMs?: number) {
         remember(null);
         transport.current = next;
         keyboard.current = null;
+        stopPicks();
+        stopListening.current = listenForPicks(next, (patch) => replacementFor(currentSwaps.current, patch), notePick);
         await readAll(next);
       },
       disconnect() {
         session.current++;
+        stopPicks();
         resetPreview();
         remember(null);
         transport.current = null;
@@ -155,5 +193,5 @@ export function useKeyboard(timeoutMs?: number) {
     };
   }, [timeoutMs]);
 
-  return { status, parts, message, notice, singleSound, playing, undoPart: undoable?.part ?? null, ...actions };
+  return { status, parts, message, notice, singleSound, swaps, swapsUnsaved, lastPick, playing, undoPart: undoable?.part ?? null, ...actions };
 }

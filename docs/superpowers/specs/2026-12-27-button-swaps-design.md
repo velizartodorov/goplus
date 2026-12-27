@@ -1,7 +1,7 @@
 # Swapping the keyboard's button sounds: design
 
 Date: 2026-12-27
-Status: awaiting approval
+Status: approved
 
 Items marked **(my call)** were not discussed. Please check them.
 
@@ -29,7 +29,8 @@ of them, so that picking it on the keyboard plays the JUNO sound.
 - A **Buttons** screen with the eight groups: Piano, Organ, Strings, Brass, Drum, Bass,
   Synth, FX/Guitar. Each lists the built-in sounds in the manual's order.
 - Tap a built-in sound, then **Replace** and pick from the existing sound list.
-  **Restore** removes the replacement. A replaced sound shows both names.
+  **Restore** removes the replacement, **Restore all** removes every one. A replaced sound
+  shows both names.
 - The app shows the sound last picked on the keyboard, with **Replace** next to it.
 - While connected, picking a replaced sound on the keyboard sends your JUNO sound.
 - The manual gives names, not numbers. Names are matched to `GO-sounds.md`. A sound

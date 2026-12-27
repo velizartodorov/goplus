@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ButtonsPanel } from './ButtonsPanel';
 import { ConnectPanel, type RequestAccess } from './ConnectPanel';
 import { PartControls } from './PartControls';
 import { PartsList } from './PartsList';
@@ -6,13 +7,14 @@ import { SetupsPanel } from './SetupsPanel';
 import { SoundPicker } from './SoundPicker';
 import { describePart } from './describePart';
 import { useKeyboard } from './useKeyboard';
+import { useWakeLock } from './useWakeLock';
 
 const browserAccess: RequestAccess | undefined =
   typeof navigator.requestMIDIAccess === 'function'
     ? () => navigator.requestMIDIAccess({ sysex: true })
     : undefined;
 
-const TABS = ['Parts', 'Setups'] as const;
+const TABS = ['Parts', 'Buttons', 'Setups'] as const;
 type Tab = (typeof TABS)[number];
 
 interface Props {
@@ -27,6 +29,8 @@ export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
   const [tab, setTab] = useState<Tab>('Parts');
   const [pretend, setPretend] = useState(false);
   const editing = status === 'on' && tab === 'Parts' ? parts.find((part) => part.part === selected) : undefined;
+
+  useWakeLock(status === 'on');
 
   const select = (part: number | null) => {
     keyboard.stopPreview();
@@ -68,10 +72,27 @@ export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
           </button>
         ))}
       </nav>
-      <div className={editing ? 'layout picking' : 'layout'}>
-        <section className={status === 'on' || status === 'reading' || tab === 'Setups' ? 'parts' : 'parts stale'}>
+      {keyboard.swapsUnsaved && <p role="alert">Could not save your replacements in this browser.</p>}
+      {tab === 'Buttons' && (
+        <section>
+          <ButtonsPanel
+            swaps={keyboard.swaps}
+            lastPick={keyboard.lastPick}
+            onSwaps={keyboard.changeSwaps}
+            onSend={(patch) => void keyboard.sendToKeys(patch)}
+          />
+        </section>
+      )}
+      <div className={editing ? 'layout picking' : 'layout'} hidden={tab === 'Buttons'}>
+        <section className={status === 'on' || status === 'reading' || tab !== 'Parts' ? 'parts' : 'parts stale'}>
           {tab === 'Setups' ? (
-            <SetupsPanel connected={status === 'on'} snapshot={keyboard.refresh} onApply={(setup) => void keyboard.apply(setup)} />
+            <SetupsPanel
+              connected={status === 'on'}
+              snapshot={keyboard.refresh}
+              onApply={(setup) => void keyboard.apply(setup)}
+              swaps={keyboard.swaps}
+              onSwaps={keyboard.changeSwaps}
+            />
           ) : (
             parts.length > 0 && (
               <>

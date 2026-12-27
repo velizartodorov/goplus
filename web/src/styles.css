@@ -25,6 +25,7 @@ button[aria-pressed='true'], button.selected { border: 2px solid var(--accent); 
 .sound > button:first-child { flex: 1; text-align: left; }
 [role='alert'] { color: #ef4444; }
 h2 { font-size: 1.05rem; margin: 0; flex: 1; }
+.chosen { position: sticky; top: 0; background: Canvas; padding: 6px 0; }
 .picker input[type='search'] { width: 100%; box-sizing: border-box; }
 .chips button { border-radius: 999px; min-height: 32px; padding: 2px 10px; }
 @media (min-width: 700px) {
@@ -36,3 +37,4 @@ h2 { font-size: 1.05rem; margin: 0; flex: 1; }
   .picker .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
   .picker .chips button { flex: none; }
 }
+.layout[hidden] { display: none; }

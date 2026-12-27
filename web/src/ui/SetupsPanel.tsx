@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import {
-  addSetup, browserStorage, deleteSetup, exportSetups, importSetups, loadSetups, readSetups, renameSetup, saveSetups,
+  addSetup, browserStorage, deleteSetup, loadSetups, readSetups, renameSetup, saveSetups,
   type Setup,
 } from '../setups/setups';
 import type { PartState } from '../protocol/blocks';
+import { exportData, importData, type Swaps } from '../swaps/swaps';
 
 const NOT_SAVED = 'Could not save in this browser. Export your setups to keep them.';
 const DAMAGED = 'Some saved setups could not be read. A copy of the old data is kept when you next save.';
@@ -13,17 +14,19 @@ interface Props {
   connected: boolean;
   snapshot(): Promise<PartState[] | null>;
   onApply(setup: Setup): void;
+  swaps: Swaps;
+  onSwaps(swaps: Swaps): void;
 }
 
-function download(setups: Setup[]) {
+function download(setups: Setup[], swaps: Swaps) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([exportSetups(setups)], { type: 'application/json' }));
+  link.href = URL.createObjectURL(new Blob([exportData(setups, swaps)], { type: 'application/json' }));
   link.download = EXPORT_NAME;
   link.click();
   URL.revokeObjectURL(link.href);
 }
 
-export function SetupsPanel({ connected, snapshot, onApply }: Props) {
+export function SetupsPanel({ connected, snapshot, onApply, swaps, onSwaps }: Props) {
   const [setups, setSetups] = useState(() => loadSetups(browserStorage));
   const [damaged] = useState(() => readSetups(browserStorage).damaged !== null);
   const [name, setName] = useState('');
@@ -50,8 +53,9 @@ export function SetupsPanel({ connected, snapshot, onApply }: Props) {
   async function read(file: File) {
     try {
       const text = await file.text();
-      const imported = importSetups(loadOr(setups), text);
-      keep(() => imported);
+      const imported = importData(loadOr(setups), swaps, text);
+      keep(() => imported.setups);
+      onSwaps(imported.swaps);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
     }
@@ -89,7 +93,10 @@ export function SetupsPanel({ connected, snapshot, onApply }: Props) {
       </ul>
       {setups.length === 0 && <p>No saved setups yet. They stay in this browser on this device.</p>}
       <div className="row">
-        <button disabled={setups.length === 0} onClick={() => download(setups)}>Export</button>
+        <button
+          disabled={setups.length === 0 && Object.keys(swaps.replaced).length === 0}
+          onClick={() => download(setups, swaps)}
+        >Export</button>
         <label>
           Import{' '}
           <input

@@ -7,6 +7,7 @@ import type { Transport } from './transport';
 
 export interface Simulator extends Transport {
   emit(message: number[]): void;
+  press(channel: number, patch: Patch): void;
   sent: number[][];
   silent: boolean;
   demo: number;
@@ -56,6 +57,11 @@ export function createSimulator(model: Model = 'GK'): Simulator {
     silent: false,
     demo: 0,
     emit,
+    press(channel, { msb, lsb, pc }) {
+      emit([0xb0 | channel, 0, msb]);
+      emit([0xb0 | channel, 32, lsb]);
+      emit([0xc0 | channel, pc - 1]);
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
