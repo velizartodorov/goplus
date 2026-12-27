@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { GROUPS, SOUNDS, searchSounds, type Sound } from '../catalog/sounds';
 import type { Patch } from '../protocol/blocks';
 
@@ -12,9 +12,11 @@ interface Props {
   onPick(patch: Patch): void;
   onPlay(patch: Patch): void;
   onStop(): void;
+  /** Replaces the demo button on each row. */
+  action?(sound: Sound): ReactNode;
 }
 
-export function SoundPicker({ current, playing, onPick, onPlay, onStop }: Props) {
+export function SoundPicker({ current, playing, onPick, onPlay, onStop, action }: Props) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState<string | null>(null);
   const found = searchSounds(SOUNDS, query, group);
@@ -27,12 +29,16 @@ export function SoundPicker({ current, playing, onPick, onPlay, onStop }: Props)
         <button className={isSame(current, sound.patch) ? 'selected' : ''} onClick={() => onPick(sound.patch)}>
           {sound.name}
         </button>
-        <button
-          aria-label={`${isPlaying ? 'Stop' : 'Play'} ${sound.name}`}
-          onClick={() => (isPlaying ? onStop() : onPlay(sound.patch))}
-        >
-          {isPlaying ? '■' : '▶'}
-        </button>
+        {action ? (
+          action(sound)
+        ) : (
+          <button
+            aria-label={`${isPlaying ? 'Stop' : 'Play'} ${sound.name}`}
+            onClick={() => (isPlaying ? onStop() : onPlay(sound.patch))}
+          >
+            {isPlaying ? '■' : '▶'}
+          </button>
+        )}
       </li>
     );
   };

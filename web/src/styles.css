@@ -38,3 +38,8 @@ h2 { font-size: 1.05rem; margin: 0; flex: 1; }
   .picker .chips button { flex: none; }
 }
 .layout[hidden] { display: none; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.columns .list { max-height: 60vh; overflow-y: auto; }
+.columns .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
+.columns .chips button { flex: none; }
+.columns input[type='search'] { width: 100%; box-sizing: border-box; }

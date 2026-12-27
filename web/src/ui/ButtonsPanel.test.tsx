@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSimulator, type Simulator } from '../midi/simulator';
 import { buildDt1 } from '../protocol/sysex';
@@ -15,14 +15,17 @@ const open = async () => {
 };
 const press = (simulator: Simulator, channel: number, patch = SUPERDIST) => act(() => simulator.press(channel, patch));
 const channelMessages = (simulator: Simulator) => simulator.sent.filter((message) => message[0] !== 0xf0);
+const left = () => within(screen.getByRole('region', { name: 'On the keyboard' }));
+const right = () => within(screen.getByRole('region', { name: 'Swap with' }));
+const group = (name: string) => fireEvent.click(left().getByRole('button', { name }));
+const search = () => fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'JUNO Strings' } });
 const pickStrings = () => {
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'JUNO Strings' } });
-  fireEvent.click(screen.getAllByRole('button', { name: 'JUNO Strings' })[0]);
+  search();
+  fireEvent.click(right().getAllByRole('button', { name: 'Swap in JUNO Strings' })[0]);
 };
 const replaceSuperDist = () => {
-  click('Organ');
+  group('Organ');
   click(/^16 SuperDist Ld/);
-  click('Replace');
   pickStrings();
 };
 
@@ -44,14 +47,14 @@ describe('buttons screen', () => {
     screen.getByText(/Picked on the keyboard: SuperDist Ld/);
     click('Replace the picked sound');
     pickStrings();
-    click('Organ');
+    group('Organ');
     screen.getByRole('button', { name: /^16 SuperDist Ld → JUNO Strings/ });
   });
 
   it('sends a tapped sound on the channel the keyboard last used', async () => {
     const { simulator } = await open();
     press(simulator, 1);
-    click('Organ');
+    group('Organ');
     simulator.sent.length = 0;
     click(/^17 Smoky Organ/);
     expect(channelMessages(simulator)).toEqual([[0xb1, 0, 87], [0xb1, 32, 65], [0xc1, 21]]);
@@ -59,12 +62,13 @@ describe('buttons screen', () => {
 
   it('links a name the sound list lacks to what you pick on the keyboard', async () => {
     const { simulator } = await open();
-    click('Drum');
+    group('Drum');
     click(/^1 HipHop Kit/);
-    expect(screen.queryByRole('button', { name: 'Replace' })).toBeNull();
+    search();
+    expect((right().getAllByRole('button', { name: 'Swap in JUNO Strings' })[0] as HTMLButtonElement).disabled).toBe(true);
     press(simulator, 1, { msb: 86, lsb: 64, pc: 4 });
     click('This is HipHop Kit');
-    screen.getByRole('button', { name: 'Replace' });
+    expect((right().getAllByRole('button', { name: 'Swap in JUNO Strings' })[0] as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('restores one replacement or all of them', async () => {
@@ -72,7 +76,6 @@ describe('buttons screen', () => {
     replaceSuperDist();
     click('Restore');
     screen.getByRole('button', { name: /^16 SuperDist Ld$/ });
-    click('Replace');
     pickStrings();
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     click('Restore all');
@@ -82,7 +85,7 @@ describe('buttons screen', () => {
   it('links only to a sound picked after the entry was opened, and can unlink', async () => {
     const { simulator } = await open();
     press(simulator, 1);
-    click('Drum');
+    group('Drum');
     click(/^1 HipHop Kit/);
     expect(screen.queryByRole('button', { name: 'This is HipHop Kit' })).toBeNull();
     press(simulator, 1, { msb: 86, lsb: 64, pc: 4 });
@@ -93,11 +96,10 @@ describe('buttons screen', () => {
 
   it('lets a pick correct a wrongly matched name', async () => {
     const { simulator } = await open();
-    click('Organ');
+    group('Organ');
     click(/^16 SuperDist Ld/);
     press(simulator, 1, { msb: 87, lsb: 65, pc: 30 });
     click('This is SuperDist Ld');
-    click('Replace');
     pickStrings();
     simulator.sent.length = 0;
     press(simulator, 1, { msb: 87, lsb: 65, pc: 30 });
@@ -107,9 +109,8 @@ describe('buttons screen', () => {
   it('is heard at once after Replace and after Restore', async () => {
     const { simulator } = await open();
     press(simulator, 1);
-    click('Organ');
+    group('Organ');
     click(/^16 SuperDist Ld/);
-    click('Replace');
     simulator.sent.length = 0;
     pickStrings();
     expect(channelMessages(simulator)).toEqual(STRINGS_ON_CHANNEL_2);
@@ -133,11 +134,25 @@ describe('buttons screen', () => {
     expect(channelMessages(simulator).map((message) => message[0])).toEqual([0xb1, 0xb1, 0xc1]);
   }, 10000);
 
+  it('only plays a sound tapped on the right, and leaves the screen and your swaps as they were', async () => {
+    const { simulator } = await open();
+    press(simulator, 1);
+    group('Organ');
+    click(/^16 SuperDist Ld/);
+    search();
+    simulator.sent.length = 0;
+    fireEvent.click(right().getAllByRole('button', { name: 'JUNO Strings' })[0]);
+    expect(channelMessages(simulator)).toEqual(STRINGS_ON_CHANNEL_2);
+    screen.getByRole('button', { name: /^16 SuperDist Ld$/ });
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('JUNO Strings');
+    expect(localStorage.getItem('goplus.swaps')).toBeNull();
+  });
+
   it('keeps your replacements after a reload', async () => {
     await open();
     replaceSuperDist();
     await open();
-    click('Organ');
+    group('Organ');
     screen.getByRole('button', { name: /^16 SuperDist Ld → JUNO Strings/ });
   });
 });
