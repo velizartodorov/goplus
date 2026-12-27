@@ -148,6 +148,21 @@ describe('buttons screen', () => {
     expect(localStorage.getItem('goplus.swaps')).toBeNull();
   });
 
+  it('is heard before any button press, whichever button the keyboard is on', async () => {
+    const simulator = createSimulator();
+    simulator.send(buildDt1('GK', 0x01000000, [1, 85, 64, 0, 87, 64, 0]));
+    await renderConnected(simulator);
+    click('Buttons');
+    group('Organ');
+    simulator.sent.length = 0;
+    click(/^17 Smoky Organ/);
+    await waitFor(() =>
+      expect(channelMessages(simulator).filter((m) => (m[0] & 0xf0) === 0xc0)).toEqual(
+        [0, 1, 2, 3, 4, 5, 6, 9].map((channel) => [0xc0 | channel, 21]),
+      ),
+    );
+  });
+
   it('keeps your replacements after a reload', async () => {
     await open();
     replaceSuperDist();

@@ -13,6 +13,9 @@ interface Undo {
   patch: Patch;
 }
 
+// Channels of Piano, Organ, Strings, Brass, Bass, Synth, FX/Guitar and Drum.
+const BUTTON_CHANNELS = [0, 1, 2, 3, 4, 5, 6, 9];
+
 const NOT_SENT = "The change didn't reach the keyboard.";
 const NOT_TAKEN = 'The keyboard did not take the change.';
 const NO_DEMO = "The demo didn't start.";
@@ -86,9 +89,12 @@ export function useKeyboard(timeoutMs?: number) {
       setLastPick(pick);
     };
 
-    // After a button press the keys may play another part than 1, so say it on that channel too.
+    // The keys play the part of the last button pressed. Until the keyboard says which, say it on all of them.
     function sayOnPickedChannel(patch: Patch) {
-      if (transport.current && picked.current) selectSound(transport.current, picked.current.channel, patch);
+      const target = transport.current;
+      if (!target) return;
+      const channels = picked.current ? [picked.current.channel] : BUTTON_CHANNELS;
+      channels.forEach((channel) => selectSound(target, channel, patch));
     }
 
     function stopPicks() {
