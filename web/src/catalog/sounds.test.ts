@@ -10,8 +10,8 @@ describe('sounds', () => {
     expect(findSound(SOUNDS, { msb: 87, lsb: 64, pc: 1 })?.name).toBe('88StageGrand'));
 
   it('searches by name ignoring case, within a category', () => {
-    expect(searchSounds(SOUNDS, 'juno str', 'STR').map((s) => s.name)).toContain('JUNO Strings');
-    expect(searchSounds(SOUNDS, 'juno str', 'BS')).toEqual([]);
+    expect(searchSounds(SOUNDS, 'juno str', 'Strings').map((s) => s.name)).toContain('JUNO Strings');
+    expect(searchSounds(SOUNDS, 'juno str', 'Bass')).toEqual([]);
   });
 
   it('keeps both rows that share 121,3,40', () =>

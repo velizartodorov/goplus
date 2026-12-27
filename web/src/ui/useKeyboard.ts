@@ -21,6 +21,7 @@ export function useKeyboard(timeoutMs?: number) {
   const [status, setStatus] = useState<Status>('off');
   const [parts, setParts] = useState<PartState[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [singleSound, setSingleSound] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [undoable, setUndoable] = useState<Undo | null>(null);
   const [playing, setPlaying] = useState<Patch | null>(null);
@@ -58,6 +59,7 @@ export function useKeyboard(timeoutMs?: number) {
         const read = await board.readParts();
         if (current !== session.current) return null;
         keyboard.current = board;
+        setSingleSound(board.singleSound);
         show(read);
         setStatus('on');
         return read;
@@ -153,5 +155,5 @@ export function useKeyboard(timeoutMs?: number) {
     };
   }, [timeoutMs]);
 
-  return { status, parts, message, notice, playing, undoPart: undoable?.part ?? null, ...actions };
+  return { status, parts, message, notice, singleSound, playing, undoPart: undoable?.part ?? null, ...actions };
 }

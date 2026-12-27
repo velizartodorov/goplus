@@ -1,5 +1,6 @@
 import {
-  DEMO_ADDRESS, PART_COUNT, PART_SIZE, ZONE_SIZE, encodePart, partAddress, zoneAddress, type Patch,
+  DEMO_ADDRESS, KEYS_PATCH_ADDRESS, PART_COUNT, PART_SIZE, SETUP_ADDRESS, ZONE_SIZE,
+  encodeKeysPatch, encodePart, partAddress, zoneAddress, type Patch,
 } from '../protocol/blocks';
 import { IDENTITY_REQUEST, MODEL_IDS, buildDt1, parseDt1, type Model } from '../protocol/sysex';
 import type { Transport } from './transport';
@@ -31,6 +32,7 @@ function initialMemory(): Map<number, number[]> {
     memory.set(partAddress(part), partBytes);
     memory.set(zoneAddress(part), zoneBytes);
   }
+  memory.set(SETUP_ADDRESS, [0, 85, 64, 0, ...encodeKeysPatch(FIRST_PATCH)]);
   return memory;
 }
 
@@ -66,7 +68,9 @@ export function createSimulator(model: Model = 'GK'): Simulator {
       const write = parseDt1(message, model);
       if (!write) return;
       if (write.address === DEMO_ADDRESS) simulator.demo = write.data[0];
-      else memory.set(write.address, write.data);
+      else if (write.address === KEYS_PATCH_ADDRESS) {
+        memory.get(SETUP_ADDRESS)!.splice(KEYS_PATCH_ADDRESS - SETUP_ADDRESS, write.data.length, ...write.data);
+      } else memory.set(write.address, write.data);
     },
   };
   return simulator;

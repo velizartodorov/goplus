@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createSimulator } from '../midi/simulator';
+import { buildDt1 } from '../protocol/sysex';
 import { click, partButton, renderConnected } from '../test-utils/renderApp';
 
 afterEach(cleanup);
@@ -134,6 +136,22 @@ describe('swapping sounds', () => {
     next();
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(simulator.demo).toBe(0);
+  });
+
+  it('says when the keyboard plays one sound, and part 1 is that sound', async () => {
+    const simulator = createSimulator();
+    simulator.send(buildDt1('GK', 0x01000000, [1, 85, 64, 0, 121, 0, 6]));
+    await renderConnected(simulator);
+    screen.getByText(/playing one sound/);
+    expect(partLabel(1)).toContain(': Harpsichord');
+  });
+
+  it('shows every sound of a chosen group', async () => {
+    await openStrings();
+    expect(screen.queryByText(/Showing 150 of/)).toBeNull();
+    click('Synths');
+    expect(screen.queryByText(/Showing 150 of/)).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^Play / }).length).toBeGreaterThan(150);
   });
 
   it('a failed change keeps the old sound and says so', async () => {

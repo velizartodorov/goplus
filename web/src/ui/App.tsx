@@ -46,6 +46,12 @@ export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
       {status === 'reading' && <p>Reading the keyboard…</p>}
       {message && <p role="alert">{message}</p>}
       {notice && <p>{notice}</p>}
+      {status === 'on' && keyboard.singleSound && (
+        <p>
+          The keyboard is playing one sound, so part 1 is what your keys play. Parts 2–16, and the volume, octave and
+          key range of a split, aren't heard in this mode.
+        </p>
+      )}
       {status === 'error' && <button onClick={() => void keyboard.refresh()}>Retry</button>}
       {status === 'on' && <button onClick={() => void keyboard.refresh()}>Refresh</button>}
       <nav className="row">

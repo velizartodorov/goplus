@@ -21,6 +21,9 @@ export const PART_SIZE = 49;
 export const ZONE_SIZE = 27;
 export const DEMO_ADDRESS = 0x0f002000;
 export const ALWAYS_ON_PART = 1;
+export const SETUP_ADDRESS = 0x01000000;
+export const SETUP_SIZE = 7;
+export const KEYS_PATCH_ADDRESS = 0x01000004;
 
 const PART_BASE = 0x10002000;
 const ZONE_BASE = 0x10005000;
@@ -31,6 +34,19 @@ const OCTAVE_CENTRE = 64;
 
 export const partAddress = (part: number) => PART_BASE + (part - 1) * BLOCK_STRIDE;
 export const zoneAddress = (part: number) => ZONE_BASE + (part - 1) * BLOCK_STRIDE;
+
+const SINGLE_SOUND_MODE = 1;
+const SETUP_OFFSET = { mode: 0, msb: 4, lsb: 5, program: 6 };
+
+export const isSingleSound = (setup: number[]) => setup[SETUP_OFFSET.mode] === SINGLE_SOUND_MODE;
+
+export const decodeKeysPatch = (setup: number[]): Patch => ({
+  msb: setup[SETUP_OFFSET.msb],
+  lsb: setup[SETUP_OFFSET.lsb],
+  pc: setup[SETUP_OFFSET.program] + 1,
+});
+
+export const encodeKeysPatch = ({ msb, lsb, pc }: Patch) => [msb, lsb, pc - 1];
 
 export function decodePart(part: number, partBytes: number[], zoneBytes: number[]): PartState {
   return {

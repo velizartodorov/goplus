@@ -17,6 +17,17 @@ export const CATEGORY_NAMES: Record<string, string> = {
   CMB: 'Combination', SMP: 'Samples',
 };
 
+export const GROUPS: Record<string, string[]> = {
+  Piano: ['PNO', 'EP', 'KEY', 'BEL', 'MLT'],
+  Organ: ['ORG', 'ACD', 'HRM'],
+  Strings: ['STR', 'ORC', 'HIT', 'VOX'],
+  Brass: ['BRS', 'SBR', 'SAX', 'WND', 'FLT'],
+  Drum: ['DRM', 'PRC', 'BTS'],
+  Bass: ['BS', 'SBS'],
+  Synths: ['HLD', 'SLD', 'TEK', 'PLS', 'SYN', 'BPD', 'SPD'],
+  'FX/Guitar': ['FX', 'SFX', 'AGT', 'EGT', 'DGT', 'PLK', 'ETH', 'FRT', 'CMB', 'SMP'],
+};
+
 const isNumber = (cell: string) => /^\d+$/.test(cell);
 
 export function parseSounds(markdown: string): Sound[] {
@@ -29,10 +40,10 @@ export function parseSounds(markdown: string): Sound[] {
 
 export const SOUNDS = parseSounds(soundTable);
 
-export function searchSounds(sounds: Sound[], query: string, category: string | null): Sound[] {
+export function searchSounds(sounds: Sound[], query: string, group: string | null): Sound[] {
   const needle = query.trim().toLowerCase();
   return sounds.filter(
-    (sound) => (category === null || sound.category === category) && sound.name.toLowerCase().includes(needle),
+    (sound) => (group === null || GROUPS[group].includes(sound.category)) && sound.name.toLowerCase().includes(needle),
   );
 }
 

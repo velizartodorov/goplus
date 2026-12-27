@@ -122,6 +122,12 @@ Four units, each testable alone:
 - The octave control uses the zone's octave shift, as the README's split example
   does, not the part's **(my call)**.
 
+- Found on a GO:KEYS: setup byte 0 (`0x01000000`) is 1 in single-sound mode. The keys then
+  play the keyboard patch at bytes 4-6, not part 1; writing those three bytes loads it
+  at once. In that mode the app shows and changes it as part 1.
+- Sounds are grouped by the keyboard's eight buttons: Piano, Organ, Strings, Brass, Drum,
+  Bass, Synths, FX/Guitar. Which category falls in which group is **(my call)**.
+
 ### Sound list
 
 `GO-sounds.md` stays the only source; the build turns its table into data. It has

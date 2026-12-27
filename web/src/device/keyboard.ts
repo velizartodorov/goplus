@@ -1,6 +1,7 @@
 import type { Transport } from '../midi/transport';
 import {
-  ALWAYS_ON_PART, DEMO_ADDRESS, PART_COUNT, PART_SIZE, ZONE_SIZE, decodePart, encodePart, partAddress, zoneAddress,
+  ALWAYS_ON_PART, DEMO_ADDRESS, KEYS_PATCH_ADDRESS, PART_COUNT, PART_SIZE, SETUP_ADDRESS, SETUP_SIZE, ZONE_SIZE,
+  decodeKeysPatch, decodePart, encodeKeysPatch, encodePart, isSingleSound, partAddress, zoneAddress,
   type PartChanges, type PartState,
 } from '../protocol/blocks';
 import { IDENTITY_REQUEST, buildDt1, buildRq1, parseDt1, parseIdentity, type Model } from '../protocol/sysex';
@@ -59,7 +60,10 @@ const isSameBlock = (a: number[], b: number[]) => a.every((byte, i) => byte === 
 export const identify = (transport: Transport, timeoutMs = REPLY_TIMEOUT_MS): Promise<Model> =>
   exchange(transport, IDENTITY_REQUEST, parseIdentity, timeoutMs);
 
+const KEYS_PART = 1;
+
 export class Keyboard {
+  singleSound = false;
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -69,10 +73,7 @@ export class Keyboard {
   ) {}
 
   readPart(part: number): Promise<PartState> {
-    return this.enqueue(async () => {
-      const { partBytes, zoneBytes } = await this.readBlocks(part);
-      return decodePart(part, partBytes, zoneBytes);
-    });
+    return this.enqueue(() => this.readState(part));
   }
 
   async readParts(): Promise<PartState[]> {
@@ -83,13 +84,16 @@ export class Keyboard {
 
   changePart(part: number, changes: PartChanges): Promise<PartState> {
     return this.enqueue(async () => {
+      if (part === KEYS_PART) await this.readMode();
       const current = await this.readBlocks(part);
       const next = encodePart(part, current.partBytes, current.zoneBytes, changes);
       if (!isSameBlock(current.partBytes, next.partBytes)) await this.write(partAddress(part), next.partBytes);
       if (!isSameBlock(current.zoneBytes, next.zoneBytes)) await this.write(zoneAddress(part), next.zoneBytes);
+      if (changes.patch && part === KEYS_PART && this.singleSound) {
+        await this.write(KEYS_PATCH_ADDRESS, encodeKeysPatch(changes.patch));
+      }
       try {
-        const answered = await this.readBlocks(part).catch(() => this.readBlocks(part));
-        return decodePart(part, answered.partBytes, answered.zoneBytes);
+        return await this.readState(part).catch(() => this.readState(part));
       } catch {
         throw new Unconfirmed();
       }
@@ -134,6 +138,19 @@ export class Keyboard {
       return answer?.address === address && answer.data.length === size ? answer.data : null;
     };
     return exchange(this.transport, buildRq1(this.model, address, size), match, this.timeoutMs);
+  }
+
+  private async readMode(): Promise<number[]> {
+    const setup = await this.read(SETUP_ADDRESS, SETUP_SIZE);
+    this.singleSound = isSingleSound(setup);
+    return setup;
+  }
+
+  private async readState(part: number): Promise<PartState> {
+    const setup = part === KEYS_PART ? await this.readMode() : null;
+    const { partBytes, zoneBytes } = await this.readBlocks(part);
+    const state = decodePart(part, partBytes, zoneBytes);
+    return setup && this.singleSound ? { ...state, patch: decodeKeysPatch(setup) } : state;
   }
 
   private async readBlocks(part: number) {

@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { CATEGORY_NAMES, SOUNDS, searchSounds, type Sound } from '../catalog/sounds';
+import { GROUPS, SOUNDS, searchSounds, type Sound } from '../catalog/sounds';
 import type { Patch } from '../protocol/blocks';
 
 const MOST_SHOWN = 150;
-const CATEGORIES = Object.keys(CATEGORY_NAMES).filter((code) => SOUNDS.some((sound) => sound.category === code));
 
 const isSame = (a: Patch, b: Patch) => a.msb === b.msb && a.lsb === b.lsb && a.pc === b.pc;
 
@@ -17,8 +16,9 @@ interface Props {
 
 export function SoundPicker({ current, playing, onPick, onPlay, onStop }: Props) {
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState<string | null>(null);
-  const found = searchSounds(SOUNDS, query, category);
+  const [group, setGroup] = useState<string | null>(null);
+  const found = searchSounds(SOUNDS, query, group);
+  const shown = group === null ? found.slice(0, MOST_SHOWN) : found;
 
   const row = (sound: Sound) => {
     const isPlaying = playing !== null && isSame(playing, sound.patch);
@@ -47,19 +47,15 @@ export function SoundPicker({ current, playing, onPick, onPlay, onStop }: Props)
         onChange={(event) => setQuery(event.target.value)}
       />
       <div className="chips">
-        {CATEGORIES.map((code) => (
-          <button
-            key={code}
-            aria-pressed={category === code}
-            onClick={() => setCategory(category === code ? null : code)}
-          >
-            {CATEGORY_NAMES[code]}
+        {Object.keys(GROUPS).map((name) => (
+          <button key={name} aria-pressed={group === name} onClick={() => setGroup(group === name ? null : name)}>
+            {name}
           </button>
         ))}
       </div>
-      <ul className="list">{found.slice(0, MOST_SHOWN).map(row)}</ul>
-      {found.length > MOST_SHOWN && (
-        <p>Showing {MOST_SHOWN} of {found.length}. Search or pick a category to narrow them down.</p>
+      <ul className="list">{shown.map(row)}</ul>
+      {found.length > shown.length && (
+        <p>Showing {shown.length} of {found.length}. Search or pick a group to narrow them down.</p>
       )}
     </>
   );
