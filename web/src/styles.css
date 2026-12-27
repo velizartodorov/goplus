@@ -1,0 +1,26 @@
+:root {
+  color-scheme: light dark;
+  --accent: #3b82f6;
+  --line: #8886;
+  font: 16px/1.4 system-ui, sans-serif;
+}
+body { margin: 0; }
+main { max-width: 960px; margin: 0 auto; padding: 12px; }
+header { display: flex; justify-content: space-between; align-items: center; }
+h1 { font-size: 1.3rem; }
+button, input, select { font: inherit; }
+button, select, input[type='search'], input[type='text'] {
+  min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px;
+  background: transparent; color: inherit;
+}
+button { cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+button[aria-pressed='true'], button.selected { border: 2px solid var(--accent); }
+.list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.part { width: 100%; text-align: left; }
+.part small { display: block; opacity: 0.65; }
+.part.off, .stale { opacity: 0.55; }
+.connect, .row, .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.sound { display: flex; gap: 6px; }
+.sound > button:first-child { flex: 1; text-align: left; }
+[role='alert'] { color: #ef4444; }
