@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { ConnectPanel, type RequestAccess } from './ConnectPanel';
+import { PartControls } from './PartControls';
 import { PartsList } from './PartsList';
+import { SoundPicker } from './SoundPicker';
+import { describePart } from './describePart';
 import { useKeyboard } from './useKeyboard';
 
 const browserAccess: RequestAccess | undefined =
@@ -16,7 +19,13 @@ interface Props {
 export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
   const keyboard = useKeyboard(timeoutMs);
   const [selected, setSelected] = useState<number | null>(null);
-  const { status, parts, message } = keyboard;
+  const { status, parts, message, playing } = keyboard;
+  const editing = status === 'on' ? parts.find((part) => part.part === selected) : undefined;
+
+  const select = (part: number | null) => {
+    keyboard.stopPreview();
+    setSelected(part);
+  };
 
   return (
     <main>
@@ -30,10 +39,39 @@ export function App({ requestAccess = browserAccess, timeoutMs }: Props) {
       {status === 'error' && <button onClick={() => void keyboard.refresh()}>Retry</button>}
       {status === 'on' && <button onClick={() => void keyboard.refresh()}>Refresh</button>}
       {parts.length > 0 && (
-        <section className={status === 'on' || status === 'reading' ? 'parts' : 'parts stale'}>
-          {(status === 'off' || status === 'error') && <p>Last seen</p>}
-          <PartsList parts={parts} selected={selected} onSelect={setSelected} />
-        </section>
+        <div className={editing ? 'layout picking' : 'layout'}>
+          <section className={status === 'on' || status === 'reading' ? 'parts' : 'parts stale'}>
+            {(status === 'off' || status === 'error') && <p>Last seen</p>}
+            <PartsList parts={parts} selected={selected} onSelect={select} />
+          </section>
+          {editing && (
+            <section className="picker">
+              <div className="row">
+                <button className="back" onClick={() => select(null)}>Back to parts</button>
+                <h2>Part {editing.part}: {describePart(editing).name}</h2>
+                <button disabled={!keyboard.canUndo} onClick={() => void keyboard.undo()}>Undo</button>
+              </div>
+              <PartControls
+                key={editing.part}
+                part={editing}
+                onChange={(changes) => void keyboard.change(editing.part, changes)}
+              />
+              <SoundPicker
+                current={editing.patch}
+                playing={playing}
+                onPick={(patch) => {
+                  keyboard.stopPreview();
+                  void keyboard.change(editing.part, { patch });
+                }}
+                onPlay={(patch) => {
+                  keyboard.stopPreview();
+                  void keyboard.preview(editing.part, patch);
+                }}
+                onStop={keyboard.stopPreview}
+              />
+            </section>
+          )}
+        </div>
       )}
     </main>
   );

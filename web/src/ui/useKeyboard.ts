@@ -1,9 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { Keyboard, identify } from '../device/keyboard';
 import type { Transport } from '../midi/transport';
-import type { PartChanges, PartState } from '../protocol/blocks';
+import type { PartChanges, PartState, Patch } from '../protocol/blocks';
 
 export type Status = 'off' | 'reading' | 'on' | 'error';
+
+interface Undo {
+  part: number;
+  patch: Patch;
+}
 
 const NOT_SENT = "The change didn't reach the keyboard.";
 
@@ -11,6 +16,10 @@ export function useKeyboard(timeoutMs?: number) {
   const [status, setStatus] = useState<Status>('off');
   const [parts, setParts] = useState<PartState[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [undoable, setUndoable] = useState<Undo | null>(null);
+  const [playing, setPlaying] = useState<Patch | null>(null);
+  const lastUndo = useRef<Undo | null>(null);
+  const demo = useRef(false);
   const transport = useRef<Transport | null>(null);
   const keyboard = useRef<Keyboard | null>(null);
   const latest = useRef<PartState[]>([]);
@@ -22,6 +31,11 @@ export function useKeyboard(timeoutMs?: number) {
   };
 
   const actions = useMemo(() => {
+    const remember = (undo: Undo | null) => {
+      lastUndo.current = undo;
+      setUndoable(undo);
+    };
+
     const fail = (error: unknown) => {
       setStatus('error');
       setMessage(error instanceof Error ? error.message : String(error));
@@ -49,35 +63,64 @@ export function useKeyboard(timeoutMs?: number) {
       return transport.current ? readAll(transport.current) : null;
     }
 
+    async function change(part: number, changes: PartChanges, undoStep = true): Promise<boolean> {
+      const board = keyboard.current;
+      if (!board) return false;
+      try {
+        const answered = await board.changePart(part, changes);
+        if (board !== keyboard.current) return false;
+        const before = latest.current.find((old) => old.part === part);
+        if (undoStep && changes.patch && before) remember({ part, patch: before.patch });
+        show(latest.current.map((old) => (old.part === part ? answered : old)));
+        setMessage(null);
+        return true;
+      } catch {
+        setMessage(NOT_SENT);
+        return false;
+      }
+    }
+
+    function stopPreview() {
+      if (!demo.current) return;
+      demo.current = false;
+      setPlaying(null);
+      void keyboard.current?.stopDemo();
+    }
+
     return {
       refresh,
+      change,
+      stopPreview,
+      async preview(part: number, patch: Patch) {
+        if (!(await change(part, { patch }))) return;
+        demo.current = true;
+        setPlaying(patch);
+        await keyboard.current?.playDemo(part);
+      },
+      async undo() {
+        const step = lastUndo.current;
+        if (!step) return;
+        if (await change(step.part, { patch: step.patch }, false)) remember(null);
+      },
       async connect(next: Transport) {
+        demo.current = false;
+        setPlaying(null);
+        remember(null);
         transport.current = next;
         keyboard.current = null;
         await readAll(next);
       },
       disconnect() {
         session.current++;
+        demo.current = false;
+        setPlaying(null);
+        remember(null);
         transport.current = null;
         keyboard.current = null;
         setStatus('off');
       },
-      async change(part: number, changes: PartChanges): Promise<boolean> {
-        const board = keyboard.current;
-        if (!board) return false;
-        try {
-          const answered = await board.changePart(part, changes);
-          if (board !== keyboard.current) return false;
-          show(latest.current.map((old) => (old.part === part ? answered : old)));
-          setMessage(null);
-          return true;
-        } catch {
-          setMessage(NOT_SENT);
-          return false;
-        }
-      },
     };
   }, [timeoutMs]);
 
-  return { status, parts, message, ...actions };
+  return { status, parts, message, playing, canUndo: undoable !== null, ...actions };
 }
