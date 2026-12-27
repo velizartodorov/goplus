@@ -7,7 +7,7 @@ Empirical evidence suggests a near-identical synth engine to the Roland Juno-DS 
 
 ## Web app
 
-Pick and swap sounds by name in a browser: <https://velizartodorov.github.io/goplus/>
+Pick and swap sounds by name in a browser. The app is in `web/` and is published with Vercel (`vercel.json`).
 
 * **Browsers:** Chrome or Edge on a laptop, or Chrome on Android. iPhone and iPad are not supported.
 * **Connecting:** use a USB cable (a phone needs a USB adapter), press **Connect** and allow MIDI access.

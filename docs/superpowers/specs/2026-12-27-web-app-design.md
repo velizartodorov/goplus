@@ -137,10 +137,10 @@ both **(my call)**.
 
 ### Publishing
 
-GitHub Pages from `velizartodorov/goplus`, which is public, built by a GitHub
-Actions workflow. Anyone with the link can open the app. This repository is a fork
-of `waldt/goplus`; nothing is sent upstream **(my call)**. The Apache 2.0 licence
-stays.
+Vercel, building `web/` from `velizartodorov/goplus` (settings in `vercel.json`). This
+replaces GitHub Pages, at the user's choice. GitHub Actions runs the tests and the build.
+Anyone with the link can open the app. This repository is a fork of `waldt/goplus`;
+nothing is sent upstream **(my call)**. The Apache 2.0 licence stays.
 
 ## Connection
 
